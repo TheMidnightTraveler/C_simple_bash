@@ -1,0 +1,4 @@
+File 5: Mixed Content Test.
+Line with special characters: ñ, ü, é.
+Ends with a newline and a carriage return.\r
+Final line.
