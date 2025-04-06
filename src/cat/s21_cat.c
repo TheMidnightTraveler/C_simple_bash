@@ -12,6 +12,25 @@ typedef struct Flags {
   int b, n, s, E, T, v;
 } Flags;
 
+Flags get_flags(const int argc, char* const* argv);
+int is_newlines_continuation(FILE* file, const int* curr_ch,
+                             const PrintContext* context);
+int should_print_line_num(const Flags* flags, const int* curr_ch,
+                          const int* prev_ch);
+void print_v_flag_char(int ch);
+void skip_newlines(int* ch, FILE* file);
+void print_file(const Flags* flags, const char* filename,
+                PrintContext* context);
+
+int main(int argc, char** argv) {
+  Flags flags = get_flags(argc, argv);
+  PrintContext context = {0, 1, '\n'};
+
+  for (int i = 1; i < argc; ++i) print_file(&flags, argv[i], &context);
+
+  return 0;
+}
+
 Flags get_flags(const int argc, char* const* argv) {
   Flags flags = {0};
   struct option long_flags[] = {{"number-nonblank", no_argument, NULL, 'b'},
@@ -109,13 +128,4 @@ void print_file(const Flags* flags, const char* filename,
 
   context->prev_file_last_ch = prev_ch;
   fclose(file);
-}
-
-int main(int argc, char** argv) {
-  Flags flags = get_flags(argc, argv);
-  PrintContext context = {0, 1, '\n'};
-
-  for (int i = 1; i < argc; ++i) print_file(&flags, argv[i], &context);
-
-  return 0;
 }

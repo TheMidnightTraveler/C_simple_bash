@@ -33,6 +33,76 @@ typedef struct PrintContext {
   int line_num;
 } PrintContext;
 
+char* my_strdup(const char* s);
+void free_regex_patterns(PatternsData* patterns_data);
+int add_pattern(const Flags* flags, PatternsData* patterns_data,
+                const char* pattern);
+int add_patterns_from_file(const Flags* flags, PatternsData* patterns_data,
+                           const char* filename);
+Flags get_flags(const int argc, char* const* argv, PatternsData* patterns_data);
+void handle_o_flag(PrintContext* ctx, const PatternsData* patterns_data);
+int print_match(PrintContext* ctx);
+int search_pattern(const PatternsData* patterns_data, const Flags* flags,
+                   const int file_amount, const char* filename);
+NewArgvData* get_new_argv_order(const int* argc, char*** argv,
+                                int* first_file_ind);
+
+int main(int argc, char** argv) {
+  int result = 0;
+
+  PatternsData patterns_data;
+  patterns_data.patterns_count = 0;
+
+  int first_file_ind = 0;
+  NewArgvData* new_argv_data =
+      get_new_argv_order(&argc, &argv, &first_file_ind);
+
+  if (!new_argv_data) result = 1;
+
+  Flags flags = {0};
+  if (result == 0)
+    flags =
+        get_flags(new_argv_data->size, new_argv_data->new_argv, &patterns_data);
+  if (result == 0 && (flags.wrong_flag || argc < 3) && !flags.s) {
+    fprintf(stderr, "Usage: %s <pattern> <file>\n", argv[0]);
+    result = 1;
+  }
+
+  if (patterns_data.patterns_count == 0 && result == 0) {
+    if (add_pattern(&flags, &patterns_data,
+                    new_argv_data->new_argv[first_file_ind])) {
+      ++first_file_ind;
+    } else if (!flags.s) {
+      fprintf(stderr, "Error compiling pattern");
+      result = 1;
+    }
+  }
+
+  int filenames_size = new_argv_data->size - first_file_ind;
+  if (result == 0) {
+    for (int i = first_file_ind, file_num = 1; i < new_argv_data->size;
+         ++i, ++file_num) {
+      if (!search_pattern(&patterns_data, &flags, filenames_size,
+                          new_argv_data->new_argv[i]) &&
+          !flags.v) {
+        fprintf(stderr, "Error searching pattern");
+        result = 1;
+      }
+    }
+  }
+
+  free_regex_patterns(&patterns_data);
+
+  for (int i = 1; i < new_argv_data->size && new_argv_data->new_argv[i] != NULL;
+       ++i) {
+    free(new_argv_data->new_argv[i]);
+  }
+  free(new_argv_data->new_argv);
+  free(new_argv_data);
+
+  return result;
+}
+
 char* my_strdup(const char* s) {
   size_t len = strlen(s) + 1;
   char* new_str = malloc(len);
@@ -299,60 +369,4 @@ NewArgvData* get_new_argv_order(const int* argc, char*** argv,
     output->size = new_argv_capacity - 1;
   }
   return output;
-}
-
-int main(int argc, char** argv) {
-  int result = 0;
-
-  PatternsData patterns_data;
-  patterns_data.patterns_count = 0;
-
-  int first_file_ind = 0;
-  NewArgvData* new_argv_data =
-      get_new_argv_order(&argc, &argv, &first_file_ind);
-
-  if (!new_argv_data) result = 1;
-
-  Flags flags = {0};
-  if (result == 0)
-    flags =
-        get_flags(new_argv_data->size, new_argv_data->new_argv, &patterns_data);
-  if (result == 0 && (flags.wrong_flag || argc < 3) && !flags.s) {
-    fprintf(stderr, "Usage: %s <pattern> <file>\n", argv[0]);
-    result = 1;
-  }
-
-  if (patterns_data.patterns_count == 0 && result == 0) {
-    if (add_pattern(&flags, &patterns_data,
-                    new_argv_data->new_argv[first_file_ind])) {
-      ++first_file_ind;
-    } else if (!flags.s) {
-      fprintf(stderr, "Error compiling pattern");
-      result = 1;
-    }
-  }
-
-  int filenames_size = new_argv_data->size - first_file_ind;
-  if (result == 0) {
-    for (int i = first_file_ind, file_num = 1; i < new_argv_data->size;
-         ++i, ++file_num) {
-      if (!search_pattern(&patterns_data, &flags, filenames_size,
-                          new_argv_data->new_argv[i]) &&
-          !flags.v) {
-        fprintf(stderr, "Error searching pattern");
-        result = 1;
-      }
-    }
-  }
-
-  free_regex_patterns(&patterns_data);
-
-  for (int i = 1; i < new_argv_data->size && new_argv_data->new_argv[i] != NULL;
-       ++i) {
-    free(new_argv_data->new_argv[i]);
-  }
-  free(new_argv_data->new_argv);
-  free(new_argv_data);
-
-  return result;
 }
